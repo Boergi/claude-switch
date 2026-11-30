@@ -1,7 +1,7 @@
 # Claude Switch Desktop
 
 Kleine macOS-App für zwei Claude-Desktop-Profile: **Arbeit** und **Privat**.
-Die App startet die lokal installierte Claude-App über das unveränderte `cswitch`-CLI.
+Die App startet die lokal installierte Claude-App über ein mitgeliefertes `cswitch`-CLI.
 Claude Desktop wird separat benötigt. Die erste Version ist für macOS vorgesehen.
 
 ## Benutzen
@@ -43,7 +43,20 @@ und Kommentare bleiben erhalten. Privat darf den normalen Claude-Speicherort ver
 Arbeit muss getrennt bleiben. Bei identischen Desktop-Speicherorten stoppt die App mit
 einer Fehlermeldung. `CSWITCH_HOME` wird wie beim CLI unterstützt.
 Während der einmaligen Einrichtung die Konfiguration nicht gleichzeitig im CLI bearbeiten:
-das unveränderte CLI kennt die Schreibsperre der Oberfläche nicht.
+das CLI kennt die Schreibsperre der Oberfläche nicht.
+
+## Mikrofon und macOS-Startweg
+
+Ab Version 0.1.1 wird Claude als eigene App über macOS Launch Services gestartet
+(`open -n -a … --args …`). Der bisherige direkte Start als Unterprozess von Switch
+kann die macOS-Zuordnung für Mikrofonberechtigungen beeinflussen. Die Profilordner,
+Konten und das Bereinigen geerbter Umgebungsvariablen bleiben erhalten. Bereits laufende
+Profile werden weiterhin fokussiert. Auch Anmeldungen und das Wiederöffnen von Profilen
+nutzen den korrigierten Startweg.
+
+Nach dem Update Claude und Switch vollständig beenden, die neue App einsetzen und Claude
+erneut über Switch öffnen. Das Mikrofon in Claude manuell testen. Die App fordert keine
+Mikrofonberechtigung für Switch an und setzt keine macOS-Datenschutzentscheidungen zurück.
 
 ## Entwickeln und bauen
 
@@ -59,6 +72,7 @@ npm run desktop:dev
 npm run verify
 npm run prepare:cli
 npm run test:cli
+npm run test:launch
 npm run test:sync
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 npm run desktop:build
@@ -91,8 +105,12 @@ nicht notarisierten App verlangt, die geltenden Geräte- und Unternehmensregeln 
 Der Fork ergänzt ausschließlich `desktop/` und den Desktop-Workflow.
 `src/`, `Cargo.toml` und `Cargo.lock` des CLI werden nicht angepasst.
 `desktop/upstream.json` enthält den geprüften CLI-Stand. Beim Bauen wird geprüft,
-dass die CLI-Quellen exakt diesem Commit entsprechen. Das CLI wird aus diesen Quellen
-gebaut und mit der App ausgeliefert. Eine separat installierte CLI-Version wird nicht überschrieben.
+dass die CLI-Quellen exakt diesem Commit entsprechen. Für den Desktop-Build werden sie
+in einen temporären Ordner kopiert. Dort wird ausschließlich
+`desktop/patches/macos-launchservices.patch` angewendet und die vollständige CLI-Testsuite
+ausgeführt. Danach wird das CLI gebaut und mit der App ausgeliefert. Die CLI-Quellen im
+Arbeitsverzeichnis und eine separat installierte CLI-Version werden nicht überschrieben.
+Passt der Patch nach einem Upstream-Update nicht mehr, stoppt der Build zur Prüfung.
 
 Remotes:
 
@@ -107,6 +125,7 @@ cd desktop
 npm run sync:cli
 npm run prepare:cli
 npm run test:cli
+npm run test:launch
 npm run verify
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 npm run desktop:build

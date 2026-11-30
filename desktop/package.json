@@ -1,6 +1,6 @@
 {
   "name": "claude-switch-desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,8 @@
     "verify": "npm run test && npm run build && node -e \"console.log('DESKTOP_FRONTEND_VERIFIED')\"",
     "test:cli": "node scripts/test-cli.mjs",
     "test:sync": "node scripts/test-sync.mjs",
+    "test:launch": "node scripts/test-launch.mjs",
+    "test:patch": "node scripts/build-cli.mjs --test-only",
     "prepare:cli": "node scripts/build-cli.mjs",
     "desktop:dev": "npm run prepare:cli && tauri dev",
     "desktop:build": "npm run prepare:cli && tauri build --bundles app,dmg",

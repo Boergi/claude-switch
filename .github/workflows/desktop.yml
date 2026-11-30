@@ -32,6 +32,7 @@ jobs:
       - run: npm run test:sync
       - run: npm run prepare:cli
       - run: npm run test:cli
+      - run: npm run test:launch
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: npm run desktop:build
       - run: node scripts/verify-bundle.mjs

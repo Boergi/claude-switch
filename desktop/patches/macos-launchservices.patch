@@ -1,0 +1,92 @@
+--- a/src/core/desktop.rs
++++ b/src/core/desktop.rs
+@@ -395,7 +395,25 @@
+             LaunchMethod::Auto => data_dir.is_none(),
+         };
+ 
+-    let report = if wants_activation {
++    let report = if cfg!(target_os = "macos") && install.app_bundle.is_some() {
++        let bundle = install
++            .app_bundle
++            .as_ref()
++            .context("missing macOS app bundle")?;
++        let output = macos_launch_command(bundle, &args, &plan)
++            .output()
++            .context("could not ask macOS to open Claude Desktop")?;
++        anyhow::ensure!(
++            output.status.success(),
++            "macOS could not open Claude Desktop via Launch Services ({})",
++            output.status
++        );
++        LaunchReport {
++            method: "launch-services",
++            pid: None,
++            already_running: false,
++        }
++    } else if wants_activation {
+         activate(install, &args)?
+     } else {
+         let mut cmd = Command::new(&install.exe);
+@@ -472,6 +490,15 @@
+     Ok(report)
+ }
+ 
++// Launch Services gives Claude its own macOS privacy identity instead of inheriting the launcher's.
++fn macos_launch_command(bundle: &Path, args: &[String], plan: &env::EnvPlan) -> Command {
++    let mut command = Command::new("/usr/bin/open");
++    command.arg("-n").arg("-a").arg(bundle);
++    plan.apply(&mut command);
++    command.arg("--args").args(args);
++    command
++}
++
+ enum Started {
+     /// Still up after a few seconds: a new instance.
+     Running,
+@@ -835,3 +862,46 @@
+         );
+     }
+ }
++
++#[cfg(test)]
++mod macos_launch_tests {
++    use super::*;
++
++    #[test]
++    fn launch_services_preserves_profile_arguments_and_sanitizes_environment() {
++        let plan = env::EnvPlan {
++            remove: vec!["ANTHROPIC_API_KEY".into(), "CLAUDE_CODE_OAUTH_TOKEN".into()],
++            set: vec![("CLAUDE_CONFIG_DIR".into(), "/tmp/work profile/code".into())],
++        };
++        let args = vec![
++            "--user-data-dir=/tmp/work profile/desktop".into(),
++            "claude://callback?code=test".into(),
++        ];
++        let command = macos_launch_command(Path::new("/Applications/Claude.app"), &args, &plan);
++        assert_eq!(command.get_program(), "/usr/bin/open");
++        let actual: Vec<_> = command
++            .get_args()
++            .map(|arg| arg.to_string_lossy().to_string())
++            .collect();
++        assert_eq!(
++            actual,
++            vec![
++                "-n",
++                "-a",
++                "/Applications/Claude.app",
++                "--args",
++                "--user-data-dir=/tmp/work profile/desktop",
++                "claude://callback?code=test"
++            ]
++        );
++        let changes: std::collections::BTreeMap<_, _> = command.get_envs().collect();
++        assert_eq!(
++            changes.get(std::ffi::OsStr::new("ANTHROPIC_API_KEY")),
++            Some(&None)
++        );
++        assert_eq!(
++            changes.get(std::ffi::OsStr::new("CLAUDE_CODE_OAUTH_TOKEN")),
++            Some(&None)
++        );
++    }
++}
